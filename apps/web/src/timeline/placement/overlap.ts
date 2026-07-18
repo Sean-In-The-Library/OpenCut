@@ -1,8 +1,9 @@
-import type { TimelineElement } from "@/timeline";
-import type { PlacementTimeSpan } from "./types";
-
 interface TrackWithElements {
-	elements: TimelineElement[];
+	elements: Array<{
+		id: string;
+		startTime: number;
+		duration: number;
+	}>;
 }
 
 function wouldElementOverlap({
@@ -11,7 +12,7 @@ function wouldElementOverlap({
 	endTime,
 	excludeElementId,
 }: {
-	elements: TimelineElement[];
+	elements: TrackWithElements["elements"];
 	startTime: number;
 	endTime: number;
 	excludeElementId?: string;
@@ -31,7 +32,11 @@ export function canPlaceTimeSpansOnTrack({
 	timeSpans,
 }: {
 	track: TrackWithElements;
-	timeSpans: PlacementTimeSpan[];
+	timeSpans: Array<{
+		startTime: number;
+		duration: number;
+		excludeElementId?: string;
+	}>;
 }): boolean {
 	return timeSpans.every(({ startTime, duration, excludeElementId }) => {
 		return !wouldElementOverlap({

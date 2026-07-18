@@ -14,6 +14,22 @@
 [![X](https://img.shields.io/badge/follow-%40opencutapp-000?logo=x&logoColor=fff&style=flat)](https://x.com/opencutapp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
 
+## Sean // OpenCut Director
+
+This branch includes a private, bring-your-own-key AI editing workspace for
+OpenAI, Anthropic, and OpenRouter. Director can inspect the current timeline,
+stream an editorial conversation, and propose real undoable edits that remain
+blocked until the editor explicitly approves them.
+
+Setup, security boundaries, supported actions, and extension guidance are in
+[the Director operator guide](docs/AI_DIRECTOR.md).
+
+On Sean's Windows machine, launch it from the **Sean - OpenCut Director** icon
+on the desktop. It opens in its own app window; use **Quit** inside OpenCut to
+save the active project and close both the window and local server. The
+reproducible shortcut installer and manual launch instructions are documented
+in the operator guide.
+
 ## Status
 
 **OpenCut is being rewritten from the ground up.** What's coming:

@@ -3,8 +3,9 @@ import { SITE_INFO, SITE_URL } from "@/site/brand";
 
 export const baseMetaData: Metadata = {
 	metadataBase: new URL(SITE_URL),
-	title: SITE_INFO.title,
-	description: SITE_INFO.description,
+	title: "Sean // OpenCut Director",
+	description:
+		"A private, agent-assisted video editing workspace built on OpenCut.",
 	openGraph: {
 		title: SITE_INFO.title,
 		description: SITE_INFO.description,

@@ -15,8 +15,6 @@ import { DeleteProjectDialog } from "@/project/components/delete-project-dialog"
 import { useRouter } from "next/navigation";
 import { FaDiscord } from "react-icons/fa6";
 import { ExportButton } from "./export-button";
-import { FeedbackPopover } from "@/feedback/components/feedback-popover";
-import { ThemeToggle } from "../theme-toggle";
 import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { SOCIAL_LINKS } from "@/site/social";
 import { toast } from "sonner";
@@ -26,18 +24,45 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
 import Image from "next/image";
 import { cn } from "@/utils/ui";
+import { Bot, Sparkles } from "lucide-react";
+import { useAgentStore } from "@/ai/agent-store";
+import { DesktopQuitButton } from "@/components/desktop-quit-button";
 
 export function EditorHeader() {
+	const isAgentOpen = useAgentStore((state) => state.isOpen);
+	const toggleAgent = useAgentStore((state) => state.toggleOpen);
+	const editor = useEditor();
+
 	return (
-		<header className="bg-background flex h-[3.4rem] items-center justify-between px-3 pt-0.5">
+		<header className="flex h-[3.4rem] items-center justify-between border-b border-cyan-400/10 bg-[#060715]/95 px-3 pt-0.5">
 			<div className="flex items-center gap-1">
 				<ProjectDropdown />
+				<div className="mx-1 hidden items-center gap-2 border-l border-white/10 pl-3 sm:flex">
+					<Sparkles className="size-3 text-fuchsia-300" />
+					<span className="font-mono text-[10px] font-semibold tracking-[0.18em] text-cyan-100/80">
+						SEAN // CUT
+					</span>
+				</div>
 				<EditableProjectName />
 			</div>
 			<nav className="flex items-center gap-2">
-				<FeedbackPopover />
 				<ExportButton />
-				<ThemeToggle />
+				<Button
+					id="director-toggle"
+					variant={isAgentOpen ? "secondary" : "outline"}
+					size="sm"
+					onClick={toggleAgent}
+					aria-pressed={isAgentOpen}
+					className={cn(
+						"gap-2 font-mono text-[10px] uppercase tracking-wider",
+						isAgentOpen &&
+							"border-cyan-400/30 bg-cyan-400/10 text-cyan-100 shadow-[0_0_22px_rgba(34,211,238,0.08)]",
+					)}
+				>
+					<Bot className="size-3.5" />
+					Director
+				</Button>
+				<DesktopQuitButton beforeQuit={() => editor.project.prepareExit()} />
 			</nav>
 		</header>
 	);

@@ -34,6 +34,7 @@ import {
 	bookmarkNotesPreviewOverlay,
 	getBookmarkPreviewOverlaySource,
 } from "@/timeline/bookmarks/index";
+import { AgentPanel } from "@/components/editor/agent/agent-panel";
 
 export default function Editor() {
 	const params = useParams();
@@ -45,8 +46,11 @@ export default function Editor() {
 				<div className="bg-background flex h-screen w-screen flex-col overflow-hidden">
 					<DegradedRendererBanner />
 					<EditorHeader />
-					<div className="min-h-0 min-w-0 flex-1">
-						<EditorLayout />
+					<div className="flex min-h-0 min-w-0 flex-1">
+						<div className="min-h-0 min-w-0 flex-1">
+							<EditorLayout />
+						</div>
+						<AgentPanel />
 					</div>
 					<Onboarding />
 					<MigrationDialog />

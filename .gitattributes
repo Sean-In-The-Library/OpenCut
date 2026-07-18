@@ -1,0 +1,7 @@
+# These legacy files are stored as CRLF in the pre-rewrite history. Preserve
+# their existing bytes so focused edits do not become whole-file EOL diffs.
+/apps/web/next.config.ts -text whitespace=cr-at-eol
+/apps/web/src/app/metadata.ts -text whitespace=cr-at-eol
+/apps/web/src/components/editor/editor-header.tsx -text whitespace=cr-at-eol
+/apps/web/src/components/header.tsx -text whitespace=cr-at-eol
+/apps/web/src/components/theme-toggle.tsx -text whitespace=cr-at-eol

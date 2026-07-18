@@ -17,7 +17,11 @@ export function ThemeToggle({
 	iconClassName,
 	onToggle,
 }: ThemeToggleProps) {
-	const { theme, setTheme } = useTheme();
+	const { forcedTheme, theme, setTheme } = useTheme();
+
+	if (forcedTheme) {
+		return null;
+	}
 
 	return (
 		<Button

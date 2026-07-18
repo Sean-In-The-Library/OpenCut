@@ -7,7 +7,23 @@ const nextConfig: NextConfig = {
 		removeConsole: process.env.NODE_ENV === "production",
 	},
 	reactStrictMode: true,
-	productionBrowserSourceMaps: true,
+	devIndicators: false,
+	productionBrowserSourceMaps: false,
+	async headers() {
+		return [
+			{
+				source: "/editor/:path*",
+				headers: [
+					{
+						key: "Content-Security-Policy",
+						value:
+							"img-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'self'",
+					},
+					{ key: "Referrer-Policy", value: "no-referrer" },
+				],
+			},
+		];
+	},
 	output: "standalone",
 	images: {
 		remotePatterns: [
