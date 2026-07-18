@@ -535,19 +535,13 @@ export const PromptInput = ({
 
 	// ----- Local attachments (only used when no provider)
 	const [items, setItems] = useState<(FileUIPart & { id: string })[]>([]);
+	const itemsRef = useRef(items);
 	const files = usingProvider ? controller.attachments.files : items;
 
 	// ----- Local referenced sources (always local to PromptInput)
 	const [referencedSources, setReferencedSources] = useState<
 		(SourceDocumentUIPart & { id: string })[]
 	>([]);
-
-	// Keep a ref to files for cleanup on unmount (avoids stale closure)
-	const filesRef = useRef(files);
-
-	useEffect(() => {
-		filesRef.current = files;
-	}, [files]);
 
 	const openFileDialogLocal = useCallback(() => {
 		inputRef.current?.click();
@@ -600,7 +594,7 @@ export const PromptInput = ({
 
 			const capacity =
 				typeof maxFiles === "number"
-					? Math.max(0, maxFiles - items.length)
+					? Math.max(0, maxFiles - itemsRef.current.length)
 					: undefined;
 			const capped =
 				typeof capacity === "number" ? sized.slice(0, capacity) : sized;
@@ -617,22 +611,24 @@ export const PromptInput = ({
 				type: "file" as const,
 				url: URL.createObjectURL(file),
 			}));
-			setItems((prev) => [...prev, ...next]);
+			if (next.length > 0) {
+				const updatedItems = [...itemsRef.current, ...next];
+				itemsRef.current = updatedItems;
+				setItems(updatedItems);
+			}
 		},
-		[matchesAccept, maxFiles, maxFileSize, onError, items.length],
+		[matchesAccept, maxFiles, maxFileSize, onError],
 	);
 
-	const removeLocal = useCallback(
-		(id: string) =>
-			setItems((prev) => {
-				const found = prev.find((file) => file.id === id);
-				if (found?.url) {
-					URL.revokeObjectURL(found.url);
-				}
-				return prev.filter((file) => file.id !== id);
-			}),
-		[],
-	);
+	const removeLocal = useCallback((id: string) => {
+		const found = itemsRef.current.find((file) => file.id === id);
+		if (found?.url) {
+			URL.revokeObjectURL(found.url);
+		}
+		const updatedItems = itemsRef.current.filter((file) => file.id !== id);
+		itemsRef.current = updatedItems;
+		setItems(updatedItems);
+	}, []);
 
 	// Wrapper that validates files before calling provider's add
 	const addWithProviderValidation = useCallback(
@@ -678,20 +674,23 @@ export const PromptInput = ({
 		[matchesAccept, maxFileSize, maxFiles, onError, files.length, controller],
 	);
 
-	const clearAttachments = useCallback(
-		() =>
-			usingProvider
-				? controller?.attachments.clear()
-				: setItems((prev) => {
-						for (const file of prev) {
-							if (file.url) {
-								URL.revokeObjectURL(file.url);
-							}
-						}
-						return [];
-					}),
-		[usingProvider, controller],
-	);
+	const clearLocal = useCallback(() => {
+		for (const file of itemsRef.current) {
+			if (file.url) {
+				URL.revokeObjectURL(file.url);
+			}
+		}
+		itemsRef.current = [];
+		setItems([]);
+	}, []);
+
+	const clearAttachments = useCallback(() => {
+		if (usingProvider) {
+			controller?.attachments.clear();
+			return;
+		}
+		clearLocal();
+	}, [clearLocal, controller, usingProvider]);
 
 	const clearReferencedSources = useCallback(
 		() => setReferencedSources([]),
@@ -786,7 +785,7 @@ export const PromptInput = ({
 	useEffect(
 		() => () => {
 			if (!usingProvider) {
-				for (const f of filesRef.current) {
+				for (const f of itemsRef.current) {
 					if (f.url) {
 						URL.revokeObjectURL(f.url);
 					}

@@ -210,3 +210,28 @@ export function getEditorToolName({
 			return null;
 	}
 }
+
+export function hasAwaitingEditorToolDecision({
+	messages,
+}: {
+	messages: readonly { parts: readonly unknown[] }[];
+}): boolean {
+	return messages.some((message) =>
+		message.parts.some((part) => {
+			if (typeof part !== "object" || part === null) {
+				return false;
+			}
+
+			const { type, state } = part as { type?: unknown; state?: unknown };
+			if (
+				typeof type !== "string" ||
+				state !== "input-available" ||
+				!type.startsWith("tool-")
+			) {
+				return false;
+			}
+
+			return getEditorToolName({ value: type.slice("tool-".length) }) !== null;
+		}),
+	);
+}

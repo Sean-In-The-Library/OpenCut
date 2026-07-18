@@ -18,6 +18,7 @@ import {
 	addTextOverlayInputSchema,
 	editorToolResultSchema,
 	getEditorToolName,
+	hasAwaitingEditorToolDecision,
 	navigateEditorInputSchema,
 	setCanvasFormatInputSchema,
 	updateElementsInputSchema,
@@ -348,5 +349,36 @@ describe("Director edit proposal schemas", () => {
 			"split_elements",
 		);
 		expect(getEditorToolName({ value: "run_shell" })).toBeNull();
+	});
+
+	test("blocks follow-up messages until an edit proposal is decided", () => {
+		expect(
+			hasAwaitingEditorToolDecision({
+				messages: [
+					{
+						parts: [
+							{
+								type: "tool-update_elements",
+								state: "input-available",
+							},
+						],
+					},
+				],
+			}),
+		).toBe(true);
+		expect(
+			hasAwaitingEditorToolDecision({
+				messages: [
+					{
+						parts: [
+							{
+								type: "tool-update_elements",
+								state: "output-available",
+							},
+						],
+					},
+				],
+			}),
+		).toBe(false);
 	});
 });

@@ -4,7 +4,8 @@
   "private": true,
   "packageManager": "bun@1.2.18",
   "scripts": {
-    "dev": "next dev --turbopack --hostname 127.0.0.1",
+    "dev": "next dev --turbopack",
+    "dev:desktop": "next dev --turbopack --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

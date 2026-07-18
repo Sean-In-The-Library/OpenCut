@@ -56,12 +56,13 @@ For active development, run from the repository root:
 
 ```powershell
 npx -y bun@1.2.18 install
-npx -y bun@1.2.18 run dev:web
+npx -y bun@1.2.18 run dev:web:desktop
 ```
 
 Open a project and use the **Director** button in the editor header. The panel is
-open by default on first use. The web development script also binds only to
-`127.0.0.1`; it is not a LAN or public-host command. Do not use this development
+open by default on first use. The desktop development script binds only to
+`127.0.0.1`; the regular `dev:web` command retains Next.js's cross-platform host
+behavior for containers and remote development. Do not use either development
 server as the normal desktop experience.
 
 ## Provider setup

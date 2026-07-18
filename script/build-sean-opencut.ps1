@@ -27,9 +27,14 @@ function Invoke-BunCommand {
 		[string]$FailureMessage
 	)
 
-	& $script:npxExecutable -y "bun@1.2.18" @Arguments
-	if ($LASTEXITCODE -ne 0) {
-		throw "$FailureMessage (exit code $LASTEXITCODE)."
+	Push-Location -LiteralPath $repoRoot
+	try {
+		& $script:npxExecutable -y "bun@1.2.18" @Arguments
+		if ($LASTEXITCODE -ne 0) {
+			throw "$FailureMessage (exit code $LASTEXITCODE)."
+		}
+	} finally {
+		Pop-Location
 	}
 }
 

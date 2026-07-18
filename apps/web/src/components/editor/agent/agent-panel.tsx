@@ -64,6 +64,7 @@ import { executeEditorTool } from "@/ai/editor-tool-executor";
 import { getAgentApiKey } from "@/ai/agent-secrets";
 import {
 	getEditorToolName,
+	hasAwaitingEditorToolDecision,
 	type EditorAgentUIMessage,
 } from "@/ai/editor-tools";
 import { useEditor } from "@/editor/use-editor";
@@ -215,11 +216,20 @@ export function AgentPanel() {
 		transport,
 		sendAutomaticallyWhen: shouldSendAutomatically,
 	});
+	const isAwaitingToolDecision = useMemo(
+		() => hasAwaitingEditorToolDecision({ messages }),
+		[messages],
+	);
 
 	const submitPrompt = useCallback(
 		async ({ text }: { text: string }): Promise<boolean> => {
 			const trimmed = text.trim();
-			if (!trimmed || status === "streaming" || status === "submitted") {
+			if (
+				!trimmed ||
+				status === "streaming" ||
+				status === "submitted" ||
+				isAwaitingToolDecision
+			) {
 				return false;
 			}
 			if (!ensureConnection()) {
@@ -234,7 +244,7 @@ export function AgentPanel() {
 				return false;
 			}
 		},
-		[clearError, ensureConnection, sendMessage, status],
+		[clearError, ensureConnection, isAwaitingToolDecision, sendMessage, status],
 	);
 
 	const retryLastResponse = useCallback(async () => {
@@ -554,11 +564,13 @@ export function AgentPanel() {
 							<PromptInputTextarea
 								name="message"
 								placeholder={
-									isConnected
+									isAwaitingToolDecision
+										? "Apply or skip the pending edit first…"
+										: isConnected
 										? "Ask Director to review or edit…"
 										: "Connect a provider to begin…"
 								}
-								disabled={isResponding}
+								disabled={isResponding || isAwaitingToolDecision}
 								className="min-h-20 text-sm"
 							/>
 							<PromptInputFooter>
@@ -569,7 +581,11 @@ export function AgentPanel() {
 											: "Selection context on send"}
 									</span>
 								</PromptInputTools>
-								<PromptInputSubmit status={status} onStop={() => void stop()} />
+								<PromptInputSubmit
+									status={status}
+									onStop={() => void stop()}
+									disabled={isAwaitingToolDecision}
+								/>
 							</PromptInputFooter>
 						</PromptInput>
 						<p className="mt-2 text-center text-[9px] text-muted-foreground/65">
