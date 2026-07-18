@@ -5,6 +5,7 @@
   "packageManager": "bun@1.2.18",
   "scripts": {
     "dev": "next dev --turbopack",
+    "dev:desktop": "next dev --turbopack --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
@@ -46,7 +47,6 @@
     "@upstash/redis": "^1.35.4",
     "ai": "^6.0.230",
     "better-auth": "^1.2.7",
-    "botid": "^1.5.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.0.0",

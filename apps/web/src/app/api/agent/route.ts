@@ -10,7 +10,11 @@ import {
 } from "ai";
 import type { NextRequest } from "next/server";
 import type { EditorAgentRequest } from "@/ai/agent-request";
-import { editorAgentRequestSchema } from "@/ai/agent-request";
+import {
+	EDITOR_AGENT_CONVERSATION_TOO_LONG_ERROR,
+	editorAgentRequestSchema,
+	isEditorAgentConversationTooLong,
+} from "@/ai/agent-request";
 import { buildEditorAgentSystemPrompt } from "@/ai/editor-agent-prompt";
 import { editorTools, type EditorAgentUIMessage } from "@/ai/editor-tools";
 
@@ -249,6 +253,13 @@ export async function POST(request: NextRequest): Promise<Response> {
 		}
 		return noStoreJson({
 			body: { error: "Invalid JSON request." },
+			status: 400,
+		});
+	}
+
+	if (isEditorAgentConversationTooLong({ body: bodyResult.body })) {
+		return noStoreJson({
+			body: { error: EDITOR_AGENT_CONVERSATION_TOO_LONG_ERROR },
 			status: 400,
 		});
 	}

@@ -29,12 +29,15 @@ export function DesktopQuitButton({
 	compact = false,
 }: DesktopQuitButtonProps) {
 	const [sessionToken, setSessionToken] = useState<string | null>(null);
+	const [isOpen, setIsOpen] = useState(false);
 	const [isQuitting, setIsQuitting] = useState(false);
+	const [isQuitComplete, setIsQuitComplete] = useState(false);
 
 	useEffect(() => {
 		const abortController = new AbortController();
 
 		void fetch("/api/desktop/status", {
+			method: "POST",
 			cache: "no-store",
 			signal: abortController.signal,
 		})
@@ -85,7 +88,12 @@ export function DesktopQuitButton({
 					"Your project is saved. You can launch it again from the desktop.",
 			});
 
-			window.setTimeout(() => window.close(), 150);
+			window.setTimeout(() => {
+				window.close();
+				window.setTimeout(() => {
+					if (!window.closed) setIsQuitComplete(true);
+				}, 250);
+			}, 150);
 		} catch (error) {
 			setIsQuitting(false);
 			toast.error("Could not quit Sean // Cut", {
@@ -96,7 +104,12 @@ export function DesktopQuitButton({
 	};
 
 	return (
-		<AlertDialog>
+		<AlertDialog
+			open={isOpen}
+			onOpenChange={(open) => {
+				if (!isQuitting && !isQuitComplete) setIsOpen(open);
+			}}
+		>
 			<AlertDialogTrigger asChild>
 				<Button
 					variant="ghost"
@@ -113,22 +126,40 @@ export function DesktopQuitButton({
 			</AlertDialogTrigger>
 			<AlertDialogContent className="border-fuchsia-400/20 bg-[#090a18] shadow-[0_0_70px_rgba(217,70,239,0.12)]">
 				<AlertDialogHeader>
-					<AlertDialogTitle>Quit Sean // Cut?</AlertDialogTitle>
+					<AlertDialogTitle>
+						{isQuitComplete
+							? "Sean // Cut is ready to close"
+							: "Quit Sean // Cut?"}
+					</AlertDialogTitle>
 					<AlertDialogDescription>
-						Your current project will be saved before the editor and its local
-						server close.
+						{isQuitComplete
+							? "Your project is saved and the local server is shutting down. You can close this window now."
+							: "Your current project will be saved before the editor and its local server close."}
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
-					<AlertDialogCancel disabled={isQuitting}>
-						Keep editing
-					</AlertDialogCancel>
+					{!isQuitComplete && (
+						<AlertDialogCancel disabled={isQuitting}>
+							Keep editing
+						</AlertDialogCancel>
+					)}
 					<AlertDialogAction
-						onClick={() => void handleQuit()}
-						disabled={isQuitting}
+						onClick={(event) => {
+							event.preventDefault();
+							if (isQuitComplete) {
+								window.close();
+								return;
+							}
+							void handleQuit();
+						}}
+						disabled={isQuitting && !isQuitComplete}
 						className="bg-fuchsia-500 text-white hover:bg-fuchsia-400"
 					>
-						{isQuitting ? "Saving…" : "Save and quit"}
+						{isQuitComplete
+							? "Close window"
+							: isQuitting
+								? "Saving…"
+								: "Save and quit"}
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

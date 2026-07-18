@@ -95,4 +95,21 @@ describe("Director timeline safety", () => {
 			}),
 		).not.toThrow();
 	});
+
+	test("accepts negligible floating-point drift at the main-track start", () => {
+		expect(() =>
+			validateAgentTimelineSpans({
+				tracks: buildTracks(),
+				changedElementIds: new Set(["clip-a"]),
+				spans: [
+					{
+						targetTrackId: "main-track",
+						elementId: "clip-a",
+						startTime: 0.000_05,
+						duration: 4.999_95,
+					},
+				],
+			}),
+		).not.toThrow();
+	});
 });

@@ -1,11 +1,16 @@
 import { tool, type InferUITools, type UIMessage } from "ai";
 import { z } from "zod";
 
-export const editorToolResultSchema = z.object({
-	ok: z.boolean(),
-	summary: z.string().min(1).max(500),
-	affectedElementIds: z.array(z.string().min(1).max(100)).max(100).optional(),
-});
+export const editorToolResultSchema = z
+	.object({
+		ok: z.boolean(),
+		skipped: z.literal(true).optional(),
+		summary: z.string().min(1).max(500),
+		affectedElementIds: z.array(z.string().min(1).max(100)).max(100).optional(),
+	})
+	.refine((result) => !result.skipped || !result.ok, {
+		message: "A skipped editor proposal cannot be successful.",
+	});
 
 export type EditorToolResult = z.infer<typeof editorToolResultSchema>;
 
@@ -204,4 +209,29 @@ export function getEditorToolName({
 		default:
 			return null;
 	}
+}
+
+export function hasAwaitingEditorToolDecision({
+	messages,
+}: {
+	messages: readonly { parts: readonly unknown[] }[];
+}): boolean {
+	return messages.some((message) =>
+		message.parts.some((part) => {
+			if (typeof part !== "object" || part === null) {
+				return false;
+			}
+
+			const { type, state } = part as { type?: unknown; state?: unknown };
+			if (
+				typeof type !== "string" ||
+				state !== "input-available" ||
+				!type.startsWith("tool-")
+			) {
+				return false;
+			}
+
+			return getEditorToolName({ value: type.slice("tool-".length) }) !== null;
+		}),
+	);
 }

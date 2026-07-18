@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChatStatus } from "ai";
-import type { ComponentProps } from "react";
+import { memo, type ComponentProps } from "react";
 import { defaultUrlTransform, type UrlTransform } from "streamdown";
 import {
 	Message,
@@ -46,7 +46,7 @@ interface AgentMessageProps {
 	}) => Promise<void>;
 }
 
-export function AgentMessage({
+export const AgentMessage = memo(function AgentMessage({
 	message,
 	status,
 	onToolDecision,
@@ -108,4 +108,4 @@ export function AgentMessage({
 			</MessageContent>
 		</Message>
 	);
-}
+});

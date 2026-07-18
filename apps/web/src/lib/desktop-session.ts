@@ -22,16 +22,20 @@ export function isLoopbackHostname(hostname: string): boolean {
 
 export function isExactRequestOrigin(request: Request): boolean {
 	const origin = request.headers.get("origin");
-	if (!origin) return false;
+	const requestHost = request.headers.get("host");
+	if (!origin || !requestHost || requestHost !== requestHost.trim())
+		return false;
 
 	try {
 		const requestUrl = new URL(request.url);
 		const originUrl = new URL(origin);
-		const requestHost = request.headers.get("host") ?? requestUrl.host;
 
 		return (
+			origin === originUrl.origin &&
 			originUrl.protocol === requestUrl.protocol &&
-			originUrl.host === requestHost
+			originUrl.host.toLowerCase() === requestHost.toLowerCase() &&
+			isLoopbackHostname(requestUrl.hostname) &&
+			isLoopbackHostname(originUrl.hostname)
 		);
 	} catch {
 		return false;
@@ -39,10 +43,7 @@ export function isExactRequestOrigin(request: Request): boolean {
 }
 
 export function hasSafeFetchSite(request: Request): boolean {
-	const fetchSite = request.headers.get("sec-fetch-site");
-	return (
-		fetchSite === null || fetchSite === "same-origin" || fetchSite === "none"
-	);
+	return request.headers.get("sec-fetch-site") === "same-origin";
 }
 
 export function safeTokenEquals({

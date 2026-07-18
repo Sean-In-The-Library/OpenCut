@@ -6,6 +6,14 @@ const sessionKeys: AgentApiKeys = {
 	openrouter: "",
 };
 
+type AgentApiKeyChangeListener = ({
+	provider,
+}: {
+	provider: AgentProvider;
+}) => void;
+
+const changeListeners = new Set<AgentApiKeyChangeListener>();
+
 export function getAgentApiKey({
 	provider,
 }: {
@@ -21,5 +29,20 @@ export function setAgentApiKey({
 	provider: AgentProvider;
 	value: string;
 }): void {
+	if (sessionKeys[provider] === value) {
+		return;
+	}
 	sessionKeys[provider] = value;
+	for (const listener of changeListeners) {
+		listener({ provider });
+	}
+}
+
+export function subscribeToAgentApiKeyChanges({
+	listener,
+}: {
+	listener: AgentApiKeyChangeListener;
+}): () => void {
+	changeListeners.add(listener);
+	return () => changeListeners.delete(listener);
 }

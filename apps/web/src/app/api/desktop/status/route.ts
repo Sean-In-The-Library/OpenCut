@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
 	getDesktopSession,
 	hasSafeFetchSite,
+	isExactRequestOrigin,
 	isLoopbackHostname,
 } from "@/lib/desktop-session";
 
@@ -17,9 +18,19 @@ const RESPONSE_HEADERS = {
 export function GET(request: Request) {
 	const requestUrl = new URL(request.url);
 	const session = getDesktopSession();
+	const canQuit = Boolean(session && isLoopbackHostname(requestUrl.hostname));
+
+	// The launcher uses GET only as a readiness probe. Keep it token-free.
+	return NextResponse.json({ canQuit }, { headers: RESPONSE_HEADERS });
+}
+
+export function POST(request: Request) {
+	const requestUrl = new URL(request.url);
+	const session = getDesktopSession();
 	const canQuit = Boolean(
 		session &&
 		isLoopbackHostname(requestUrl.hostname) &&
+		isExactRequestOrigin(request) &&
 		hasSafeFetchSite(request),
 	);
 

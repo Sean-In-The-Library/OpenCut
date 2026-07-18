@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import {
 	DefaultChatTransport,
@@ -52,21 +52,26 @@ import {
 	agentApiKeySchema,
 	agentModelSchema,
 	agentProviderSchema,
-	type AgentApiKeys,
+	type AgentProvider,
 } from "@/ai/config";
+import { getBoundedEditorAgentMessages } from "@/ai/agent-request";
 import {
 	agentContextScopeSchema,
 	type EditorAgentContext,
 } from "@/ai/editor-context-schema";
 import { buildEditorAgentContext } from "@/ai/editor-context";
 import { executeEditorTool } from "@/ai/editor-tool-executor";
-import { getAgentApiKey, setAgentApiKey } from "@/ai/agent-secrets";
+import {
+	getAgentApiKey,
+	subscribeToAgentApiKeyChanges,
+} from "@/ai/agent-secrets";
 import {
 	getEditorToolName,
+	hasAwaitingEditorToolDecision,
 	type EditorAgentUIMessage,
 } from "@/ai/editor-tools";
 import { useEditor } from "@/editor/use-editor";
-import { mediaTimeToSeconds } from "@/wasm";
+import { mediaTimeToSeconds, ZERO_MEDIA_TIME } from "@/wasm";
 import { cn } from "@/utils/ui";
 
 const QUICK_PROMPTS = [
@@ -75,11 +80,16 @@ const QUICK_PROMPTS = [
 	"Plan a 9:16 short from this timeline without changing anything yet.",
 ];
 
-function getSessionApiKeys(): AgentApiKeys {
+function getSessionConnections(): Record<AgentProvider, boolean> {
 	return {
-		openai: getAgentApiKey({ provider: "openai" }),
-		anthropic: getAgentApiKey({ provider: "anthropic" }),
-		openrouter: getAgentApiKey({ provider: "openrouter" }),
+		openai: agentApiKeySchema.safeParse(getAgentApiKey({ provider: "openai" }))
+			.success,
+		anthropic: agentApiKeySchema.safeParse(
+			getAgentApiKey({ provider: "anthropic" }),
+		).success,
+		openrouter: agentApiKeySchema.safeParse(
+			getAgentApiKey({ provider: "openrouter" }),
+		).success,
 	};
 }
 
@@ -103,21 +113,40 @@ export function AgentPanel() {
 	const contextScope = useAgentStore((state) => state.contextScope);
 	const setProvider = useAgentStore((state) => state.setProvider);
 	const setContextScope = useAgentStore((state) => state.setContextScope);
-	const [apiKeys, setApiKeys] = useState<AgentApiKeys>(getSessionApiKeys);
+	const [connectedProviders, setConnectedProviders] = useState<
+		Record<AgentProvider, boolean>
+	>(getSessionConnections);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [contextPreviewOpen, setContextPreviewOpen] = useState(false);
 	const [contextPreview, setContextPreview] =
 		useState<EditorAgentContext | null>(null);
-	const currentTime = useEditor((currentEditor) =>
-		currentEditor.playback.getCurrentTime(),
+	useEffect(
+		() =>
+			subscribeToAgentApiKeyChanges({
+				listener: ({ provider: changedProvider }) => {
+					const connected = agentApiKeySchema.safeParse(
+						getAgentApiKey({ provider: changedProvider }),
+					).success;
+					setConnectedProviders((current) => ({
+						...current,
+						[changedProvider]: connected,
+					}));
+				},
+			}),
+		[],
 	);
-	const totalDuration = useEditor((currentEditor) =>
-		currentEditor.timeline.getTotalDuration(),
+	const liveEditorState = useEditor((currentEditor) =>
+		isOpen
+			? ([
+					currentEditor.playback.getCurrentTime(),
+					currentEditor.timeline.getTotalDuration(),
+					currentEditor.selection.getSelectedElements().length,
+					currentEditor.command.canUndo(),
+				] as const)
+			: null,
 	);
-	const selectedElements = useEditor((currentEditor) =>
-		currentEditor.selection.getSelectedElements(),
-	);
-	const canUndo = useEditor((currentEditor) => currentEditor.command.canUndo());
+	const [currentTime, totalDuration, selectedElementCount, canUndo] =
+		liveEditorState ?? [ZERO_MEDIA_TIME, ZERO_MEDIA_TIME, 0, false];
 
 	const transport = useMemo(
 		() =>
@@ -137,28 +166,34 @@ export function AgentPanel() {
 						}),
 					};
 				},
+				prepareSendMessagesRequest: ({
+					id,
+					messages: outboundMessages,
+					trigger,
+					messageId,
+					body,
+				}) => ({
+					body: {
+						...body,
+						id,
+						trigger,
+						messageId,
+						messages: getBoundedEditorAgentMessages({
+							messages: outboundMessages,
+						}),
+					},
+				}),
 			}),
 		[editor],
 	);
 
-	const {
-		messages,
-		sendMessage,
-		status,
-		error,
-		stop,
-		regenerate,
-		addToolOutput,
-		setMessages,
-		clearError,
-	} = useChat<EditorAgentUIMessage>({
-		transport,
-		sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
-	});
-
 	const ensureConnection = useCallback((): boolean => {
-		const keyResult = agentApiKeySchema.safeParse(apiKeys[provider]);
+		const keyResult = agentApiKeySchema.safeParse(getAgentApiKey({ provider }));
 		if (!keyResult.success) {
+			setConnectedProviders((current) => ({
+				...current,
+				[provider]: false,
+			}));
 			setSettingsOpen(true);
 			toast.error("Connect Director first", {
 				description: `Add a ${AGENT_PROVIDER_LABELS[provider]} API key for this session.`,
@@ -175,12 +210,50 @@ export function AgentPanel() {
 			return false;
 		}
 		return true;
-	}, [apiKeys, models, provider]);
+	}, [models, provider]);
+	const hasValidConnection = useCallback(
+		() =>
+			agentApiKeySchema.safeParse(getAgentApiKey({ provider })).success &&
+			agentModelSchema.safeParse(models[provider]).success,
+		[models, provider],
+	);
+
+	const shouldSendAutomatically = useCallback(
+		({ messages: currentMessages }: { messages: EditorAgentUIMessage[] }) =>
+			lastAssistantMessageIsCompleteWithToolCalls({
+				messages: currentMessages,
+			}) && hasValidConnection(),
+		[hasValidConnection],
+	);
+
+	const {
+		messages,
+		sendMessage,
+		status,
+		error,
+		stop,
+		regenerate,
+		addToolOutput,
+		setMessages,
+		clearError,
+	} = useChat<EditorAgentUIMessage>({
+		transport,
+		sendAutomaticallyWhen: shouldSendAutomatically,
+	});
+	const isAwaitingToolDecision = useMemo(
+		() => hasAwaitingEditorToolDecision({ messages }),
+		[messages],
+	);
 
 	const submitPrompt = useCallback(
 		async ({ text }: { text: string }): Promise<boolean> => {
 			const trimmed = text.trim();
-			if (!trimmed || status === "streaming" || status === "submitted") {
+			if (
+				!trimmed ||
+				status === "streaming" ||
+				status === "submitted" ||
+				isAwaitingToolDecision
+			) {
 				return false;
 			}
 			if (!ensureConnection()) {
@@ -195,8 +268,16 @@ export function AgentPanel() {
 				return false;
 			}
 		},
-		[clearError, ensureConnection, sendMessage, status],
+		[clearError, ensureConnection, isAwaitingToolDecision, sendMessage, status],
 	);
+
+	const retryLastResponse = useCallback(async () => {
+		if (!ensureConnection()) {
+			return;
+		}
+		clearError();
+		await regenerate();
+	}, [clearError, ensureConnection, regenerate]);
 
 	const handleToolDecision = useCallback(
 		async ({ decision }: { decision: EditorToolDecision }) => {
@@ -211,9 +292,11 @@ export function AgentPanel() {
 					toolCallId: decision.toolCallId,
 					output: {
 						ok: false,
+						skipped: true,
 						summary: "Sean skipped this proposed edit.",
 					},
 				});
+				ensureConnection();
 				return;
 			}
 
@@ -227,6 +310,7 @@ export function AgentPanel() {
 				toolCallId: decision.toolCallId,
 				output: result,
 			});
+			ensureConnection();
 			if (result.ok) {
 				toast.success("Director edit applied", { description: result.summary });
 			} else {
@@ -235,7 +319,7 @@ export function AgentPanel() {
 				});
 			}
 		},
-		[addToolOutput, editor],
+		[addToolOutput, editor, ensureConnection],
 	);
 
 	const handleProviderChange = ({ value }: { value: string }) => {
@@ -267,7 +351,7 @@ export function AgentPanel() {
 
 	const currentSeconds = mediaTimeToSeconds({ time: currentTime });
 	const totalSeconds = mediaTimeToSeconds({ time: totalDuration });
-	const isConnected = agentApiKeySchema.safeParse(apiKeys[provider]).success;
+	const isConnected = connectedProviders[provider];
 	const isResponding = status === "streaming" || status === "submitted";
 
 	return (
@@ -388,7 +472,7 @@ export function AgentPanel() {
 							<span>{formatSeconds({ seconds: currentSeconds })}</span>
 							<span className="text-white/20">/</span>
 							<span>{formatSeconds({ seconds: totalSeconds })}</span>
-							<span>{selectedElements.length} selected</span>
+							<span>{selectedElementCount} selected</span>
 						</div>
 						<div className="flex items-center gap-1">
 							<Button
@@ -479,7 +563,7 @@ export function AgentPanel() {
 											<Button
 												variant="outline"
 												size="sm"
-												onClick={() => void regenerate()}
+												onClick={() => void retryLastResponse()}
 											>
 												Try again
 											</Button>
@@ -506,11 +590,13 @@ export function AgentPanel() {
 							<PromptInputTextarea
 								name="message"
 								placeholder={
-									isConnected
+									isAwaitingToolDecision
+										? "Apply or skip the pending edit first…"
+										: isConnected
 										? "Ask Director to review or edit…"
 										: "Connect a provider to begin…"
 								}
-								disabled={isResponding}
+								disabled={isResponding || isAwaitingToolDecision}
 								className="min-h-20 text-sm"
 							/>
 							<PromptInputFooter>
@@ -521,7 +607,11 @@ export function AgentPanel() {
 											: "Selection context on send"}
 									</span>
 								</PromptInputTools>
-								<PromptInputSubmit status={status} onStop={() => void stop()} />
+								<PromptInputSubmit
+									status={status}
+									onStop={() => void stop()}
+									disabled={isAwaitingToolDecision}
+								/>
 							</PromptInputFooter>
 						</PromptInput>
 						<p className="mt-2 text-center text-[9px] text-muted-foreground/65">
@@ -531,19 +621,19 @@ export function AgentPanel() {
 				</div>
 			</aside>
 
-			<AgentSettingsDialog
-				open={settingsOpen}
-				onOpenChange={({ open }) => setSettingsOpen(open)}
-				apiKeys={apiKeys}
-				onApiKeyChange={({ provider: changedProvider, value }) => {
-					setAgentApiKey({ provider: changedProvider, value });
-					setApiKeys((current) => ({
-						...current,
-						[changedProvider]: value,
-					}));
-					clearError();
-				}}
-			/>
+			{settingsOpen && (
+				<AgentSettingsDialog
+					open
+					onOpenChange={({ open }) => setSettingsOpen(open)}
+					onConnectionChange={({ provider: changedProvider, connected }) => {
+						setConnectedProviders((current) => ({
+							...current,
+							[changedProvider]: connected,
+						}));
+						clearError();
+					}}
+				/>
+			)}
 			<AgentContextPreviewDialog
 				open={contextPreviewOpen}
 				onOpenChange={({ open }) => setContextPreviewOpen(open)}

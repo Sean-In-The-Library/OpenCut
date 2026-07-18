@@ -1,40 +1,49 @@
 import type { Metadata } from "next";
-import { SITE_INFO, SITE_URL } from "@/site/brand";
+import { SITE_URL } from "@/site/brand";
+
+const PRIVATE_APP_NAME = "Sean // OpenCut Director";
+const PRIVATE_APP_DESCRIPTION =
+	"A private, agent-assisted video editing workspace built on OpenCut.";
+const PRIVATE_APP_PREVIEW_IMAGE = "/open-graph/default.jpg";
 
 export const baseMetaData: Metadata = {
 	metadataBase: new URL(SITE_URL),
-	title: "Sean // OpenCut Director",
-	description:
-		"A private, agent-assisted video editing workspace built on OpenCut.",
+	title: PRIVATE_APP_NAME,
+	description: PRIVATE_APP_DESCRIPTION,
+	applicationName: PRIVATE_APP_NAME,
 	openGraph: {
-		title: SITE_INFO.title,
-		description: SITE_INFO.description,
-		url: SITE_URL,
-		siteName: SITE_INFO.title,
+		title: PRIVATE_APP_NAME,
+		description: PRIVATE_APP_DESCRIPTION,
+		siteName: PRIVATE_APP_NAME,
 		locale: "en_US",
 		type: "website",
 		images: [
 			{
-				url: SITE_INFO.openGraphImage,
+				url: PRIVATE_APP_PREVIEW_IMAGE,
 				width: 1200,
 				height: 630,
-				alt: "OpenCut Wordmark",
+				alt: PRIVATE_APP_NAME,
 			},
 		],
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: SITE_INFO.title,
-		description: SITE_INFO.description,
-		creator: "@opencutapp",
-		images: [SITE_INFO.twitterImage],
+		title: PRIVATE_APP_NAME,
+		description: PRIVATE_APP_DESCRIPTION,
+		images: [PRIVATE_APP_PREVIEW_IMAGE],
 	},
 	pinterest: {
 		richPin: false,
 	},
 	robots: {
-		index: true,
-		follow: true,
+		index: false,
+		follow: false,
+		nocache: true,
+		googleBot: {
+			index: false,
+			follow: false,
+			noimageindex: true,
+		},
 	},
 	icons: {
 		icon: [
@@ -78,7 +87,7 @@ export const baseMetaData: Metadata = {
 	},
 	appleWebApp: {
 		capable: true,
-		title: SITE_INFO.title,
+		title: PRIVATE_APP_NAME,
 	},
 	manifest: "/manifest.json",
 	other: {

@@ -27,26 +27,43 @@ run this once from the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\script\install-sean-opencut-shortcut.ps1
 ```
 
+The installer restores the locked dependencies, creates a production build,
+and then creates or replaces the shortcut. It requires Node.js and may need
+network access the first time it restores Bun and the project dependencies.
+The shortcut runs the generated standalone Next.js server; it does not run the
+development server and does not resolve Bun from the network at startup.
+
+After pulling source changes, rebuild the standalone server before the next
+launch:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\script\build-sean-opencut.ps1
+```
+
 The launcher uses the stable address `http://127.0.0.1:3210` and a dedicated
 Edge profile under `%LOCALAPPDATA%\SeanOpenCut\EdgeProfile`. The stable address
 and profile are intentional: browser-local projects and safe Director settings
 remain available across launches without touching the normal Edge profile.
 Startup logs are retained under `%LOCALAPPDATA%\SeanOpenCut\logs` for diagnosis.
 
-This shortcut is Windows-specific. On macOS or Linux, use the repository start
-command below until equivalent launchers are added.
+This build and shortcut are Windows-specific. On macOS or Linux, use the
+development-only repository fallback below until equivalent production
+launchers are added.
 
-### Repository start
+### Development-only repository fallback
 
-From the repository root:
+For active development, run from the repository root:
 
 ```powershell
 npx -y bun@1.2.18 install
-npx -y bun@1.2.18 run dev:web
+npx -y bun@1.2.18 run dev:web:desktop
 ```
 
 Open a project and use the **Director** button in the editor header. The panel is
-open by default on first use.
+open by default on first use. The desktop development script binds only to
+`127.0.0.1`; the regular `dev:web` command retains Next.js's cross-platform host
+behavior for containers and remote development. Do not use either development
+server as the normal desktop experience.
 
 ## Provider setup
 
@@ -167,6 +184,17 @@ explicit approval.
 `GET /api/agent/models` contacts only OpenRouter's fixed public models endpoint.
 It receives no API key and returns a reduced, validated catalog.
 
+### Public-host limitations
+
+This branch is designed for one trusted user on a loopback host. It is not ready
+to expose directly to the public internet. `/api/agent` has no user identity
+boundary, its rate and concurrency limits are in-process, and client IP handling
+is not a trusted abuse-control boundary by itself. A public or multi-user host
+must add authentication and authorization, TLS, trusted-proxy configuration,
+shared rate limiting, tenant isolation, request-log and secret-redaction policy,
+and platform-level request-size and timeout enforcement. Desktop Quit remains a
+launcher-only loopback feature and must not be enabled on a hosted deployment.
+
 ### Desktop shutdown boundary
 
 Desktop Quit exists only when OpenCut was started by the Windows launcher. The
@@ -184,19 +212,14 @@ windows.
 
 ## Verification
 
-The focused security and schema tests are:
+Run the complete focused Director gate from the repository root:
 
 ```powershell
-npx -y bun@1.2.18 test apps/web/src/ai/__tests__/agent-schemas.test.ts
-npx -y bun@1.2.18 test apps/web/src/ai/__tests__/editor-timing-safety.test.ts
-npx -y bun@1.2.18 test apps/web/src/lib/desktop-session.test.ts
+npx -y bun@1.2.18 run check:director
 ```
 
-The AI/editor files can be linted independently with:
-
-```powershell
-npx eslint apps/web/src/ai apps/web/src/app/api/agent apps/web/src/components/editor/agent apps/web/src/components/ai-elements
-```
+That one command runs the focused security/schema regression tests and the
+focused AI/editor ESLint scope.
 
 The preserved pre-rewrite editor currently has unrelated legacy lint and type
 errors outside this feature. Treat the focused checks above as feature checks;

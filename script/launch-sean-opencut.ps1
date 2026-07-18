@@ -7,6 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $webRoot = Join-Path $repoRoot "apps\web"
+$standaloneRoot = Join-Path $webRoot ".next\standalone"
 $appDataRoot = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "SeanOpenCut"
 $logDirectory = Join-Path $appDataRoot "logs"
 $browserProfile = Join-Path $appDataRoot "EdgeProfile"
@@ -170,26 +171,72 @@ if (Test-LocalPortInUse) {
 	exit 1
 }
 
+$serverCandidates = @(
+	(Join-Path $standaloneRoot "apps\web\server.js"),
+	(Join-Path $standaloneRoot "server.js")
+)
+$serverPath = $serverCandidates |
+	Where-Object { Test-Path -LiteralPath $_ } |
+	Select-Object -First 1
+
+if (-not $serverPath) {
+	Show-LauncherError "Sean // Cut has not been built for production. Run the shortcut installer again, or run:`n`npowershell -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\build-sean-opencut.ps1`""
+	exit 1
+}
+
+try {
+	$nodeExecutable = (Get-Command node.exe -ErrorAction Stop).Source
+} catch {
+	Show-LauncherError "Sean // Cut requires Node.js to run its production server. Install Node.js, rebuild Sean // Cut, and try again."
+	exit 1
+}
+
 New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 $sessionToken = New-SessionToken
+$authSecret = New-SessionToken
 $quitFile = Join-Path ([IO.Path]::GetTempPath()) "opencut-director-quit-$([Guid]::NewGuid().ToString('N')).signal"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $stdoutLog = Join-Path $logDirectory "opencut-$timestamp.stdout.log"
 $stderrLog = Join-Path $logDirectory "opencut-$timestamp.stderr.log"
 
-$previousToken = [Environment]::GetEnvironmentVariable("OPENCUT_DESKTOP_SESSION_TOKEN", "Process")
-$previousQuitFile = [Environment]::GetEnvironmentVariable("OPENCUT_DESKTOP_QUIT_FILE", "Process")
+$forcedRuntimeEnvironment = [ordered]@{
+	OPENCUT_DESKTOP_SESSION_TOKEN = $sessionToken
+	OPENCUT_DESKTOP_QUIT_FILE = $quitFile
+	NODE_ENV = "production"
+	HOSTNAME = "127.0.0.1"
+	PORT = "$PreferredPort"
+	NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:$PreferredPort"
+	BETTER_AUTH_SECRET = $authSecret
+}
+$runtimeEnvironmentDefaults = [ordered]@{
+	NEXT_PUBLIC_MARBLE_API_URL = "https://api.marblecms.com"
+	DATABASE_URL = "postgresql://opencut:opencut@127.0.0.1:5432/opencut"
+	UPSTASH_REDIS_REST_URL = "http://127.0.0.1:8079"
+	UPSTASH_REDIS_REST_TOKEN = "local-desktop-runtime-only"
+	MARBLE_WORKSPACE_KEY = "local-desktop-runtime-only"
+	FREESOUND_CLIENT_ID = "local-desktop-runtime-only"
+	FREESOUND_API_KEY = "local-desktop-runtime-only"
+}
+$previousRuntimeEnvironment = @{}
 $serverProcess = $null
 
 try {
-	[Environment]::SetEnvironmentVariable("OPENCUT_DESKTOP_SESSION_TOKEN", $sessionToken, "Process")
-	[Environment]::SetEnvironmentVariable("OPENCUT_DESKTOP_QUIT_FILE", $quitFile, "Process")
+	foreach ($entry in $forcedRuntimeEnvironment.GetEnumerator()) {
+		$previousRuntimeEnvironment[$entry.Key] = [Environment]::GetEnvironmentVariable($entry.Key, "Process")
+		[Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, "Process")
+	}
+	foreach ($entry in $runtimeEnvironmentDefaults.GetEnumerator()) {
+		$previousValue = [Environment]::GetEnvironmentVariable($entry.Key, "Process")
+		$previousRuntimeEnvironment[$entry.Key] = $previousValue
+		if ([string]::IsNullOrWhiteSpace($previousValue)) {
+			[Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, "Process")
+		}
+	}
 
-	$npxExecutable = (Get-Command npx.cmd -ErrorAction Stop).Source
 	$startParameters = @{
-		FilePath = $npxExecutable
-		ArgumentList = @("-y", "bun@1.2.18", "run", "dev", "--", "--hostname", "127.0.0.1", "--port", "$PreferredPort")
-		WorkingDirectory = $webRoot
+		FilePath = $nodeExecutable
+		ArgumentList = @("server.js")
+		WorkingDirectory = (Split-Path -Parent $serverPath)
 		WindowStyle = "Hidden"
 		RedirectStandardOutput = $stdoutLog
 		RedirectStandardError = $stderrLog
@@ -200,11 +247,12 @@ try {
 	Show-LauncherError "Sean // Cut could not start its local server.`n`n$($_.Exception.Message)"
 	exit 1
 } finally {
-	[Environment]::SetEnvironmentVariable("OPENCUT_DESKTOP_SESSION_TOKEN", $previousToken, "Process")
-	[Environment]::SetEnvironmentVariable("OPENCUT_DESKTOP_QUIT_FILE", $previousQuitFile, "Process")
+	foreach ($entry in $previousRuntimeEnvironment.GetEnumerator()) {
+		[Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, "Process")
+	}
 }
 
-$startupDeadline = (Get-Date).AddSeconds(90)
+$startupDeadline = (Get-Date).AddSeconds(20)
 $desktopStatus = $null
 while ((Get-Date) -lt $startupDeadline -and -not $serverProcess.HasExited) {
 	$desktopStatus = Get-DesktopStatus
@@ -222,7 +270,11 @@ if (-not $desktopStatus -or $desktopStatus.canQuit -ne $true) {
 	if (Test-Path -LiteralPath $stderrLog) {
 		$details = (Get-Content -LiteralPath $stderrLog -Tail 12) -join "`n"
 	}
-	Show-LauncherError "Sean // Cut did not finish starting. Details are in:`n$stderrLog`n`n$details"
+	if ($serverProcess.HasExited) {
+		Show-LauncherError "Sean // Cut's production server stopped during startup (exit code $($serverProcess.ExitCode)). Details are in:`n$stderrLog`n`n$details"
+	} else {
+		Show-LauncherError "Sean // Cut's production server did not become ready within 20 seconds. Details are in:`n$stderrLog`n`n$details"
+	}
 	exit 1
 }
 
