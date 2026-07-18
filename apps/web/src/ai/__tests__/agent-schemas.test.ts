@@ -1,8 +1,16 @@
 /// <reference types="bun" />
 
 import { describe, expect, test } from "bun:test";
-import { editorAgentRequestSchema } from "@/ai/agent-request";
 import {
+	EDITOR_AGENT_CONVERSATION_TOO_LONG_ERROR,
+	editorAgentRequestSchema,
+	getBoundedEditorAgentMessages,
+	isEditorAgentConversationTooLong,
+	MAX_EDITOR_AGENT_MESSAGES,
+} from "@/ai/agent-request";
+import {
+	EDITOR_CONTEXT_PARAM_KEYS,
+	MAX_EDITOR_CONTEXT_PARAMS,
 	editorAgentContextSchema,
 	type EditorAgentContext,
 } from "@/ai/editor-context-schema";
@@ -79,6 +87,36 @@ describe("Director request security", () => {
 		).toBe(false);
 	});
 
+	test("bounds every outbound conversation to the server message limit", () => {
+		const messages = Array.from(
+			{ length: MAX_EDITOR_AGENT_MESSAGES + 5 },
+			(_, index) => ({
+				id: `message-${index}`,
+				role: index % 2 === 0 ? "user" : "assistant",
+			}),
+		);
+
+		const bounded = getBoundedEditorAgentMessages({ messages });
+
+		expect(bounded).toHaveLength(MAX_EDITOR_AGENT_MESSAGES - 1);
+		expect(bounded[0]).toMatchObject({ id: "message-6", role: "user" });
+		expect(bounded.at(-1)?.id).toBe(`message-${MAX_EDITOR_AGENT_MESSAGES + 4}`);
+	});
+
+	test("classifies message-count overflow separately from invalid settings", () => {
+		const body = {
+			messages: Array.from(
+				{ length: MAX_EDITOR_AGENT_MESSAGES + 1 },
+				(_, index) => ({ id: `message-${index}` }),
+			),
+		};
+
+		expect(isEditorAgentConversationTooLong({ body })).toBe(true);
+		expect(EDITOR_AGENT_CONVERSATION_TOO_LONG_ERROR).toContain(
+			"Clear the chat",
+		);
+	});
+
 	test("rejects unknown providers and extra top-level fields", () => {
 		const parsed = editorAgentRequestSchema.safeParse({
 			messages: [{ id: "message-1", role: "user", parts: [] }],
@@ -111,6 +149,73 @@ describe("Director request security", () => {
 			name: "clip.mov",
 			type: "video",
 		});
+	});
+
+	test("shares a bounded context-param allowlist with the serializer", () => {
+		expect(MAX_EDITOR_CONTEXT_PARAMS).toBe(EDITOR_CONTEXT_PARAM_KEYS.length);
+
+		const context = buildContextFixture();
+		context.scene.tracks = [
+			{
+				id: "text-track",
+				name: "Text",
+				type: "text",
+				elementCount: 1,
+				elements: [
+					{
+						id: "text-1",
+						trackId: "text-track",
+						type: "text",
+						name: "Title",
+						startSeconds: 0,
+						durationSeconds: 2,
+						endSeconds: 2,
+						selected: false,
+						params: Object.fromEntries(
+							EDITOR_CONTEXT_PARAM_KEYS.map((key) => [key, "allowed"]),
+						),
+					},
+				],
+			},
+		];
+
+		expect(editorAgentContextSchema.safeParse(context).success).toBe(true);
+	});
+
+	test("rejects context parameters outside the serializer allowlist", () => {
+		const baseContext = buildContextFixture();
+		const context = {
+			...baseContext,
+			scene: {
+				...baseContext.scene,
+				tracks: [
+					{
+						id: "text-track",
+						name: "Text",
+						type: "text",
+						elementCount: 1,
+						elements: [
+							{
+								id: "text-1",
+								trackId: "text-track",
+								type: "text",
+								name: "Title",
+								startSeconds: 0,
+								durationSeconds: 2,
+								endSeconds: 2,
+								selected: false,
+								params: {
+									content: "Allowed",
+									exfiltrationUrl: "blocked",
+								},
+							},
+						],
+					},
+				],
+			},
+		};
+
+		expect(editorAgentContextSchema.safeParse(context).success).toBe(false);
 	});
 
 	test("keeps keys in memory by provider", () => {
@@ -202,6 +307,23 @@ describe("Director edit proposal schemas", () => {
 				),
 			}).success,
 		).toBe(true);
+	});
+
+	test("uses a structured flag for skipped proposals", () => {
+		expect(
+			editorToolResultSchema.safeParse({
+				ok: false,
+				skipped: true,
+				summary: "Sean skipped this proposed edit.",
+			}).success,
+		).toBe(true);
+		expect(
+			editorToolResultSchema.safeParse({
+				ok: true,
+				skipped: true,
+				summary: "Impossible state.",
+			}).success,
+		).toBe(false);
 	});
 
 	test("requires custom canvas dimensions", () => {

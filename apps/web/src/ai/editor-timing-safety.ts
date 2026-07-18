@@ -1,4 +1,5 @@
 import { canPlaceTimeSpansOnTrack } from "@/timeline/placement/overlap";
+import { isNearlyEqual } from "@/utils/math";
 
 interface AgentTimelineElementSpan {
 	id: string;
@@ -110,7 +111,10 @@ export function validateAgentTimelineSpans({
 	];
 	if (
 		finalMainStartTimes.length > 0 &&
-		Math.min(...finalMainStartTimes) !== 0
+		!isNearlyEqual({
+			leftValue: Math.min(...finalMainStartTimes),
+			rightValue: 0,
+		})
 	) {
 		throw new Error("The earliest clip on the main track must start at 0s.");
 	}

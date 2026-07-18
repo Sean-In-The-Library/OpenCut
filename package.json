@@ -9,6 +9,7 @@
     "build:tools": "turbo run build --filter=@opencut/tools",
     "build:wasm": "wasm-pack build rust/wasm --target bundler --out-dir pkg",
     "build:web": "turbo run build --filter=@opencut/web",
+    "check:director": "bun test apps/web/src/ai/__tests__/agent-schemas.test.ts apps/web/src/ai/__tests__/editor-timing-safety.test.ts apps/web/src/ai/__tests__/editor-tool-insert-verification.test.ts apps/web/src/lib/desktop-session.test.ts && eslint apps/web/src/ai apps/web/src/app/api/agent apps/web/src/components/editor/agent apps/web/src/components/ai-elements",
     "deploy:web": "turbo run deploy --filter=@opencut/web",
     "dev:tools": "turbo run dev --filter=@opencut/tools",
     "dev:wasm": "cargo watch -w rust/crates -w rust/wasm/src -s 'wasm-pack build rust/wasm --target bundler --out-dir pkg'",
@@ -26,7 +27,7 @@
     "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.3",
     "better-auth": "^1.4.15",
-    "next": "^16.1.3",
+    "next": "16.1.3",
     "opencut": ".",
     "opencut-wasm": "^0.2.10"
   },

@@ -49,10 +49,16 @@ export function EditorToolCard({ part, onDecision }: EditorToolCardProps) {
 	const output = "output" in part ? part.output : undefined;
 	const errorText = "errorText" in part ? part.errorText : undefined;
 	const parsedOutput = editorToolResultSchema.safeParse(output);
-	const wasSkipped =
-		parsedOutput.success &&
-		!parsedOutput.data.ok &&
-		parsedOutput.data.summary === "Sean skipped this proposed edit.";
+	const wasSkipped = parsedOutput.success && parsedOutput.data.skipped === true;
+	const shouldAutoOpen = canDecide || part.state === "output-error";
+	const [openState, setOpenState] = useState({
+		partState: part.state,
+		open: shouldAutoOpen,
+	});
+	const isOpen =
+		shouldAutoOpen && openState.partState !== part.state
+			? true
+			: openState.open;
 	const statusPresentation = (() => {
 		if (isResolving) {
 			return {
@@ -111,7 +117,8 @@ export function EditorToolCard({ part, onDecision }: EditorToolCardProps) {
 
 	return (
 		<Tool
-			defaultOpen={canDecide || part.state === "output-error"}
+			open={isOpen}
+			onOpenChange={(open) => setOpenState({ partState: part.state, open })}
 			className={cn(
 				"overflow-hidden border-white/10 bg-white/[0.025]",
 				canDecide && "border-cyan-400/25",

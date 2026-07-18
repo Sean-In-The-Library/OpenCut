@@ -4,11 +4,43 @@ export const agentContextScopeSchema = z.enum(["project", "selection"]);
 
 export type AgentContextScope = z.infer<typeof agentContextScopeSchema>;
 
+export const EDITOR_CONTEXT_PARAM_KEYS = [
+	"content",
+	"fontFamily",
+	"fontSize",
+	"color",
+	"textAlign",
+	"fontWeight",
+	"fontStyle",
+	"letterSpacing",
+	"lineHeight",
+	"transform.positionX",
+	"transform.positionY",
+	"transform.scaleX",
+	"transform.scaleY",
+	"transform.rotate",
+	"opacity",
+	"blendMode",
+	"volume",
+	"muted",
+] as const;
+
+export const MAX_EDITOR_CONTEXT_PARAMS = EDITOR_CONTEXT_PARAM_KEYS.length;
+
 const safeParamValueSchema = z.union([
 	z.string().max(600),
 	z.number().finite(),
 	z.boolean(),
 ]);
+
+const editorElementParamsSchema = z
+	.partialRecord(z.enum(EDITOR_CONTEXT_PARAM_KEYS), safeParamValueSchema)
+	.refine(
+		(params) => Object.keys(params).length <= MAX_EDITOR_CONTEXT_PARAMS,
+		"Too many editor element parameters.",
+	);
+
+export type EditorElementParams = z.infer<typeof editorElementParamsSchema>;
 
 const editorElementContextSchema = z.object({
 	id: z.string().min(1).max(100),
@@ -27,7 +59,7 @@ const editorElementContextSchema = z.object({
 	durationSeconds: z.number().finite().nonnegative(),
 	endSeconds: z.number().finite().nonnegative(),
 	selected: z.boolean(),
-	params: z.record(z.string().max(80), safeParamValueSchema),
+	params: editorElementParamsSchema,
 });
 
 const editorTrackContextSchema = z.object({

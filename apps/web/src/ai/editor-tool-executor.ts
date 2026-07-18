@@ -9,6 +9,7 @@ import { buildResizeMembers } from "@/timeline/controllers/resize-controller";
 import { applyElementUpdate } from "@/timeline/update-pipeline";
 import { mediaTimeFromSeconds, mediaTimeToSeconds, subMediaTime } from "@/wasm";
 import { validateAgentTimelineSpans } from "@/ai/editor-timing-safety";
+import { getVerifiedInsertedTextElementId } from "@/ai/editor-tool-insert-verification";
 import {
 	addTextOverlayInputSchema,
 	deleteElementsInputSchema,
@@ -270,6 +271,11 @@ async function executeKnownEditorTool({
 	switch (toolName) {
 		case "add_text_overlay": {
 			const parsed = addTextOverlayInputSchema.parse(input);
+			const existingElementIds = new Set(
+				getOrderedTracks({ editor }).flatMap((track) =>
+					track.elements.map((existingElement) => existingElement.id),
+				),
+			);
 			const params: ParamValues = {
 				content: parsed.content,
 				...(parsed.fontSize !== undefined ? { fontSize: parsed.fontSize } : {}),
@@ -296,14 +302,17 @@ async function executeKnownEditorTool({
 				element,
 				placement: { mode: "auto", trackType: "text" },
 			});
-			const inserted = editor.selection.getSelectedElements()[0];
-			if (!inserted) {
+			const insertedElementId = getVerifiedInsertedTextElementId({
+				tracks: getOrderedTracks({ editor }),
+				existingElementIds,
+			});
+			if (!insertedElementId) {
 				throw new Error("OpenCut could not place the text overlay.");
 			}
 			return {
 				ok: true,
 				summary: `Added text at ${parsed.startSeconds}s for ${parsed.durationSeconds}s.`,
-				affectedElementIds: [inserted.elementId],
+				affectedElementIds: [insertedElementId],
 			};
 		}
 		case "update_elements": {

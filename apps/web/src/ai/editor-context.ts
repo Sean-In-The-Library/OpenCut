@@ -3,32 +3,21 @@ import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
 import { mediaTimeToSeconds } from "@/wasm";
 import type {
 	AgentContextScope,
+	EditorElementParams,
 	EditorAgentContext,
 } from "@/ai/editor-context-schema";
+import { EDITOR_CONTEXT_PARAM_KEYS } from "@/ai/editor-context-schema";
 
 const MAX_CONTEXT_ELEMENTS = 250;
 const MAX_TEXT_LENGTH = 600;
 
-const SHARED_PARAM_KEYS = new Set([
-	"content",
-	"fontFamily",
-	"fontSize",
-	"color",
-	"textAlign",
-	"fontWeight",
-	"fontStyle",
-	"letterSpacing",
-	"lineHeight",
-	"transform.positionX",
-	"transform.positionY",
-	"transform.scaleX",
-	"transform.scaleY",
-	"transform.rotate",
-	"opacity",
-	"blendMode",
-	"volume",
-	"muted",
-]);
+const SHARED_PARAM_KEYS = new Set<string>(EDITOR_CONTEXT_PARAM_KEYS);
+
+function isSharedParamKey(
+	key: string,
+): key is (typeof EDITOR_CONTEXT_PARAM_KEYS)[number] {
+	return SHARED_PARAM_KEYS.has(key);
+}
 
 function roundSeconds({ value }: { value: number }): number {
 	return Math.round(value * 1_000) / 1_000;
@@ -50,11 +39,11 @@ function serializeParams({
 	element,
 }: {
 	element: TimelineElement;
-}): Record<string, string | number | boolean> {
-	const params: Record<string, string | number | boolean> = {};
+}): EditorElementParams {
+	const params: EditorElementParams = {};
 
 	for (const [key, value] of Object.entries(element.params)) {
-		if (!SHARED_PARAM_KEYS.has(key)) {
+		if (!isSharedParamKey(key)) {
 			continue;
 		}
 

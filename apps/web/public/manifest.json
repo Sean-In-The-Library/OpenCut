@@ -1,8 +1,12 @@
 {
-	"name": "OpenCut",
-	"description": "A simple but powerful video editor that gets the job done. In your browser.",
+	"name": "Sean // OpenCut Director",
+	"short_name": "Sean // Cut",
+	"description": "A private, agent-assisted video editing workspace built on OpenCut.",
 	"display": "standalone",
-	"start_url": "/",
+	"start_url": "/projects",
+	"scope": "/",
+	"background_color": "#090a18",
+	"theme_color": "#090a18",
 	"icons": [
 		{
 			"src": "/icons/android-icon-36x36.png",

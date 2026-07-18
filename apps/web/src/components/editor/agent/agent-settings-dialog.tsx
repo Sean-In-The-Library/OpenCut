@@ -20,9 +20,11 @@ import { Badge } from "@/components/ui/badge";
 import {
 	AGENT_PROVIDERS,
 	AGENT_PROVIDER_LABELS,
+	agentApiKeySchema,
 	type AgentApiKeys,
 	type AgentProvider,
 } from "@/ai/config";
+import { getAgentApiKey, setAgentApiKey } from "@/ai/agent-secrets";
 import { useAgentStore } from "@/ai/agent-store";
 import { cn } from "@/utils/ui";
 
@@ -39,26 +41,33 @@ const modelCatalogSchema = z.object({
 interface AgentSettingsDialogProps {
 	open: boolean;
 	onOpenChange: ({ open }: { open: boolean }) => void;
-	apiKeys: AgentApiKeys;
-	onApiKeyChange: ({
+	onConnectionChange: ({
 		provider,
-		value,
+		connected,
 	}: {
 		provider: AgentProvider;
-		value: string;
+		connected: boolean;
 	}) => void;
+}
+
+function getSessionApiKeys(): AgentApiKeys {
+	return {
+		openai: getAgentApiKey({ provider: "openai" }),
+		anthropic: getAgentApiKey({ provider: "anthropic" }),
+		openrouter: getAgentApiKey({ provider: "openrouter" }),
+	};
 }
 
 export function AgentSettingsDialog({
 	open,
 	onOpenChange,
-	apiKeys,
-	onApiKeyChange,
+	onConnectionChange,
 }: AgentSettingsDialogProps) {
 	const provider = useAgentStore((state) => state.provider);
 	const models = useAgentStore((state) => state.models);
 	const setProvider = useAgentStore((state) => state.setProvider);
 	const setModel = useAgentStore((state) => state.setModel);
+	const [apiKeys, setApiKeys] = useState<AgentApiKeys>(getSessionApiKeys);
 	const [showKeys, setShowKeys] = useState<Record<AgentProvider, boolean>>({
 		openai: false,
 		anthropic: false,
@@ -70,6 +79,24 @@ export function AgentSettingsDialog({
 	const [catalogStatus, setCatalogStatus] = useState<
 		"loading" | "ready" | "error"
 	>("loading");
+
+	const updateApiKey = ({
+		provider: changedProvider,
+		value,
+	}: {
+		provider: AgentProvider;
+		value: string;
+	}) => {
+		setAgentApiKey({ provider: changedProvider, value });
+		setApiKeys((current) => ({
+			...current,
+			[changedProvider]: value,
+		}));
+		onConnectionChange({
+			provider: changedProvider,
+			connected: agentApiKeySchema.safeParse(value).success,
+		});
+	};
 
 	useEffect(() => {
 		if (!open || catalogStatus === "ready") {
@@ -176,7 +203,7 @@ export function AgentSettingsDialog({
 											id={`${item}-api-key`}
 											name={`${item}-api-key`}
 											type="password"
-											autoComplete="off"
+											autoComplete="new-password"
 											spellCheck={false}
 											value={apiKeys[item]}
 											showPassword={showKeys[item]}
@@ -184,7 +211,7 @@ export function AgentSettingsDialog({
 												setShowKeys((current) => ({ ...current, [item]: show }))
 											}
 											onChange={(event) =>
-												onApiKeyChange({
+												updateApiKey({
 													provider: item,
 													value: event.target.value,
 												})

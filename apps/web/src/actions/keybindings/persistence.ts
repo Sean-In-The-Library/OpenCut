@@ -1,7 +1,5 @@
-import type { ShortcutKey } from "@/actions/keybinding";
-import { isShortcutKey } from "@/actions/keybinding";
-import type { TActionWithOptionalArgs } from "@/actions";
-import { isActionWithOptionalArgs } from "@/actions";
+import { ACTIONS, type TAction, type TActionWithOptionalArgs } from "@/actions";
+import { isKey, type ShortcutKey } from "@/actions/keybinding";
 import { runMigrations } from "./migrations";
 import {
 	getPersistedKeybindingsState,
@@ -11,6 +9,46 @@ import {
 export interface DecodedKeybindingsState {
 	keybindings: Map<ShortcutKey, TActionWithOptionalArgs>;
 	isCustomized: boolean;
+}
+
+const SHORTCUT_MODIFIERS = new Set([
+	"ctrl",
+	"alt",
+	"shift",
+	"ctrl+shift",
+	"alt+shift",
+	"ctrl+alt",
+	"ctrl+alt+shift",
+]);
+
+const ACTIONS_REQUIRING_ARGS: ReadonlySet<TAction> = new Set([
+	"remove-media-asset",
+	"remove-media-assets",
+]);
+
+function isShortcutKey(value: string): value is ShortcutKey {
+	if (isKey(value)) {
+		return true;
+	}
+
+	const separatorIndex = value.lastIndexOf("+");
+	if (separatorIndex === -1) {
+		return false;
+	}
+
+	const modifiers = value.slice(0, separatorIndex);
+	const key = value.slice(separatorIndex + 1);
+	return SHORTCUT_MODIFIERS.has(modifiers) && isKey(key);
+}
+
+function isActionWithOptionalArgs(
+	value: string,
+): value is TActionWithOptionalArgs {
+	return isAction(value) && !ACTIONS_REQUIRING_ARGS.has(value);
+}
+
+function isAction(value: string): value is TAction {
+	return Object.hasOwn(ACTIONS, value);
 }
 
 export function serializeKeybindingsState({
@@ -68,10 +106,7 @@ export function decodePersistedKeybindingsState({
 	}
 
 	if (dropped.length > 0) {
-		console.warn(
-			"[keybindings] Dropped invalid persisted entries:",
-			dropped,
-		);
+		console.warn("[keybindings] Dropped invalid persisted entries:", dropped);
 	}
 
 	return {
@@ -109,9 +144,7 @@ export function parseImportedKeybindings({
 			throw new Error(`Invalid shortcut key: ${JSON.stringify(key)}`);
 		}
 		if (!isActionWithOptionalArgs(action)) {
-			throw new Error(
-				`Invalid action for "${key}": ${JSON.stringify(action)}`,
-			);
+			throw new Error(`Invalid action for "${key}": ${JSON.stringify(action)}`);
 		}
 		result.set(key, action);
 	}
