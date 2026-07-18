@@ -193,6 +193,7 @@ try {
 
 New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 $sessionToken = New-SessionToken
+$authSecret = New-SessionToken
 $quitFile = Join-Path ([IO.Path]::GetTempPath()) "opencut-director-quit-$([Guid]::NewGuid().ToString('N')).signal"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $stdoutLog = Join-Path $logDirectory "opencut-$timestamp.stdout.log"
@@ -205,7 +206,7 @@ $forcedRuntimeEnvironment = [ordered]@{
 	HOSTNAME = "127.0.0.1"
 	PORT = "$PreferredPort"
 	NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:$PreferredPort"
-	BETTER_AUTH_SECRET = $sessionToken
+	BETTER_AUTH_SECRET = $authSecret
 }
 $runtimeEnvironmentDefaults = [ordered]@{
 	NEXT_PUBLIC_MARBLE_API_URL = "https://api.marblecms.com"

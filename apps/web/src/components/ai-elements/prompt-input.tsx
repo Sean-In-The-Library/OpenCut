@@ -784,15 +784,13 @@ export const PromptInput = ({
 
 	useEffect(
 		() => () => {
-			if (!usingProvider) {
-				for (const f of itemsRef.current) {
-					if (f.url) {
-						URL.revokeObjectURL(f.url);
-					}
+			for (const f of itemsRef.current) {
+				if (f.url) {
+					URL.revokeObjectURL(f.url);
 				}
 			}
 		},
-		[usingProvider],
+		[],
 	);
 
 	const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(

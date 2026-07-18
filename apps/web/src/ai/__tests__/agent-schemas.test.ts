@@ -23,7 +23,12 @@ import {
 	setCanvasFormatInputSchema,
 	updateElementsInputSchema,
 } from "@/ai/editor-tools";
-import { getAgentApiKey, setAgentApiKey } from "@/ai/agent-secrets";
+import {
+	getAgentApiKey,
+	setAgentApiKey,
+	subscribeToAgentApiKeyChanges,
+} from "@/ai/agent-secrets";
+import type { AgentProvider } from "@/ai/config";
 
 function buildContextFixture(): EditorAgentContext {
 	return {
@@ -226,6 +231,21 @@ describe("Director request security", () => {
 		);
 		expect(getAgentApiKey({ provider: "openai" })).toBe("");
 		setAgentApiKey({ provider: "anthropic", value: "" });
+	});
+
+	test("notifies connection observers when an in-memory key changes", () => {
+		const changes: AgentProvider[] = [];
+		const unsubscribe = subscribeToAgentApiKeyChanges({
+			listener: ({ provider }) => changes.push(provider),
+		});
+
+		setAgentApiKey({ provider: "openai", value: "test-openai-key" });
+		setAgentApiKey({ provider: "openai", value: "test-openai-key" });
+		expect(changes).toEqual(["openai"]);
+
+		unsubscribe();
+		setAgentApiKey({ provider: "openai", value: "" });
+		expect(changes).toEqual(["openai"]);
 	});
 });
 

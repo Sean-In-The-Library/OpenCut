@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import {
 	DefaultChatTransport,
@@ -61,7 +61,10 @@ import {
 } from "@/ai/editor-context-schema";
 import { buildEditorAgentContext } from "@/ai/editor-context";
 import { executeEditorTool } from "@/ai/editor-tool-executor";
-import { getAgentApiKey } from "@/ai/agent-secrets";
+import {
+	getAgentApiKey,
+	subscribeToAgentApiKeyChanges,
+} from "@/ai/agent-secrets";
 import {
 	getEditorToolName,
 	hasAwaitingEditorToolDecision,
@@ -117,6 +120,21 @@ export function AgentPanel() {
 	const [contextPreviewOpen, setContextPreviewOpen] = useState(false);
 	const [contextPreview, setContextPreview] =
 		useState<EditorAgentContext | null>(null);
+	useEffect(
+		() =>
+			subscribeToAgentApiKeyChanges({
+				listener: ({ provider: changedProvider }) => {
+					const connected = agentApiKeySchema.safeParse(
+						getAgentApiKey({ provider: changedProvider }),
+					).success;
+					setConnectedProviders((current) => ({
+						...current,
+						[changedProvider]: connected,
+					}));
+				},
+			}),
+		[],
+	);
 	const liveEditorState = useEditor((currentEditor) =>
 		isOpen
 			? ([
@@ -193,13 +211,19 @@ export function AgentPanel() {
 		}
 		return true;
 	}, [models, provider]);
+	const hasValidConnection = useCallback(
+		() =>
+			agentApiKeySchema.safeParse(getAgentApiKey({ provider })).success &&
+			agentModelSchema.safeParse(models[provider]).success,
+		[models, provider],
+	);
 
 	const shouldSendAutomatically = useCallback(
 		({ messages: currentMessages }: { messages: EditorAgentUIMessage[] }) =>
 			lastAssistantMessageIsCompleteWithToolCalls({
 				messages: currentMessages,
-			}) && ensureConnection(),
-		[ensureConnection],
+			}) && hasValidConnection(),
+		[hasValidConnection],
 	);
 
 	const {
@@ -272,6 +296,7 @@ export function AgentPanel() {
 						summary: "Sean skipped this proposed edit.",
 					},
 				});
+				ensureConnection();
 				return;
 			}
 
@@ -285,6 +310,7 @@ export function AgentPanel() {
 				toolCallId: decision.toolCallId,
 				output: result,
 			});
+			ensureConnection();
 			if (result.ok) {
 				toast.success("Director edit applied", { description: result.summary });
 			} else {
@@ -293,7 +319,7 @@ export function AgentPanel() {
 				});
 			}
 		},
-		[addToolOutput, editor],
+		[addToolOutput, editor, ensureConnection],
 	);
 
 	const handleProviderChange = ({ value }: { value: string }) => {
